@@ -26,17 +26,17 @@
   competition: "Coupe Bleue 4ème Serie Messieurs"
   adversaire: "TC CAVEIRAC 1"
   domicile_exterieur: "Extérieur"
-  score: null
-  score_chusclan: null
-  score_adversaire: null
+  score: 3-2
+  score_chusclan: 3
+  score_adversaire: 2
 
 - date: "2026-10-04"
   competition: "Coupe Bleue 4ème Serie Dames"
   adversaire: "TENNIS CLUB DE BAGARD 1"
   domicile_exterieur: "Domicile"
-  score: null
-  score_chusclan: null
-  score_adversaire: null
+  score: 5-0
+  score_chusclan: 5
+  score_adversaire: 0
 
 - date: "2026-10-10"
   competition: "Coupe Seniors +40ans Messieurs"
