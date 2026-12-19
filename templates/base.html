@@ -4,6 +4,31 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}{{ config.nom_club }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}Tennis Club Chusclan : cours enfants et adultes, adhésions, compétitions et actualités du club de tennis de Chusclan (Gard).{% endblock %}">
+  <link rel="canonical" href="{{ site_url }}/{{ page_name }}">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="{{ self.title() }}">
+  <meta property="og:description" content="{{ self.description() }}">
+  <meta property="og:url" content="{{ site_url }}/{{ page_name }}">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SportsClub",
+    "name": "{{ config.nom_club }}",
+    "url": "{{ site_url }}/",
+    "sport": "Tennis",
+    "sameAs": ["{{ config.reseaux_sociaux.facebook }}"],
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Chusclan",
+      "postalCode": "30200",
+      "addressCountry": "FR"
+    }
+  }
+  </script>
   <link rel="stylesheet" href="{{ base_url }}static/css/style.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>

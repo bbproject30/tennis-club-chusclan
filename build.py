@@ -17,6 +17,11 @@ from jinja2 import Environment, FileSystemLoader
 import json
 import re
 
+import csv
+import io
+import unicodedata
+from datetime import datetime
+
 ROOT = Path(__file__).parent
 CONTENT_DIR = ROOT / "content"
 TEMPLATES_DIR = ROOT / "templates"
@@ -27,6 +32,8 @@ OUTPUT_DIR = ROOT / "site"
 # en mode "projet" (ex: "https://<user>.github.io/<repo>/").
 # Laissez "" si vous utilisez un domaine personnalisé ou Netlify.
 BASE_URL = "/tennis-club-chusclan/"
+SITE_URL = "https://bbproject30.github.io/tennis-club-chusclan"
+
 #BASE_URL = ""
 
 COULEURS_PALETTE = ["#c81d25", "#2f7d4f", "#3498db", "#e67e22", "#8e44ad", "#d4547e", "#16a085", "#b8860b"]
@@ -39,6 +46,91 @@ def load_yaml(filename):
     with open(CONTENT_DIR / filename, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
+def _sans_accents(texte):
+    texte = unicodedata.normalize("NFD", texte)
+    return "".join(c for c in texte if unicodedata.category(c) != "Mn").lower().strip()
+
+
+def _lire_date(valeur):
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d/%m/%y"):
+        try:
+            return datetime.strptime(valeur, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    return None
+
+
+def _lire_score(valeur):
+    if valeur == "":
+        return None
+    return int(float(valeur.replace(",", ".")))
+
+
+def load_competitions_csv(filename="competitions.csv"):
+    chemin = CONTENT_DIR / filename
+    if not chemin.exists():
+        raise SystemExit(f"Fichier introuvable : {chemin}\nExportez la Google Sheet en CSV dans content/.")
+
+    brut = chemin.read_bytes()
+    try:
+        contenu = brut.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        contenu = brut.decode("cp1252")  # export Excel français
+
+    premiere_ligne = contenu.splitlines()[0] if contenu else ""
+    delimiteur = ";" if premiere_ligne.count(";") > premiere_ligne.count(",") else ","
+
+    lecteur = csv.DictReader(io.StringIO(contenu), delimiter=delimiteur)
+    lecteur.fieldnames = [_sans_accents(n) for n in (lecteur.fieldnames or [])]
+
+    attendues = {"competition", "date", "adversaire", "score_chusclan", "score_adversaire", "rencontre"}
+    manquantes = attendues - set(lecteur.fieldnames)
+    if manquantes:
+        raise SystemExit(f"Colonnes manquantes dans {filename} : {', '.join(sorted(manquantes))}")
+
+    competitions = []
+    for numero, ligne in enumerate(lecteur, start=2):
+        ligne = {k: (v or "").strip() for k, v in ligne.items() if k}
+        if not any(ligne.values()):
+            continue  # ligne vide
+
+        competition = " ".join(ligne["competition"].split())
+        adversaire = ligne["adversaire"]
+        date = _lire_date(ligne["date"])
+        if not competition or not adversaire or date is None:
+            print(f"⚠ Ligne {numero} ignorée (competition, adversaire ou date manquant/illisible) : {ligne}")
+            continue
+
+        try:
+            sc = _lire_score(ligne["score_chusclan"])
+            sa = _lire_score(ligne["score_adversaire"])
+        except ValueError:
+            print(f"⚠ Ligne {numero} : score illisible, match traité comme non joué.")
+            sc = sa = None
+        if (sc is None) != (sa is None):
+            print(f"⚠ Ligne {numero} : un seul des deux scores est rempli, match traité comme non joué.")
+            sc = sa = None
+
+        rencontre = _sans_accents(ligne["rencontre"])
+        if rencontre.startswith("dom"):
+            lieu = "Domicile"
+        elif rencontre.startswith("ext"):
+            lieu = "Extérieur"
+        else:
+            print(f"⚠ Ligne {numero} : RENCONTRE doit valoir Domicile ou Extérieur (reçu : '{ligne['rencontre']}').")
+            lieu = ""
+
+        competitions.append({
+            "date": date,
+            "competition": competition,
+            "adversaire": adversaire,
+            "domicile_exterieur": lieu,
+            "score": f"{sc}-{sa}" if sc is not None else None,
+            "score_chusclan": sc,
+            "score_adversaire": sa,
+        })
+    return competitions
+
 
 def build():
     config = load_yaml("config.yaml")
@@ -47,7 +139,8 @@ def build():
     #equipes = load_yaml("equipes.yaml")
     adhesions = load_yaml("adhesions.yaml")
 
-    competitions = load_yaml("competitions.yaml")
+    #competitions = load_yaml("competitions.yaml")
+    competitions = load_competitions_csv()
 
     # Préparation des données pour le graphique statistique par compétition
     stats_par_competition = {}
@@ -143,6 +236,7 @@ def build():
         "pct_enfants": pct_enfants,
         "nb_adultes": nb_adultes,
         "base_url": BASE_URL,
+        "site_url": SITE_URL,
     }
 
     pages = {
@@ -155,12 +249,21 @@ def build():
 
     for template_name, output_name in pages.items():
         template = env.get_template(template_name)
-        html = template.render(**context)
+        html = template.render(**context, page_name=output_name)
         (OUTPUT_DIR / output_name).write_text(html, encoding="utf-8")
         print(f"✓ Généré : site/{output_name}")
 
     print(f"\nSite généré dans {OUTPUT_DIR}/")
     print("Ouvrez site/index.html dans votre navigateur pour prévisualiser.")
+
+        # Sitemap pour Google
+    lignes = ['<?xml version="1.0" encoding="UTF-8"?>',
+              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for page in pages.values():
+        lignes.append(f"  <url><loc>{SITE_URL}/{page}</loc></url>")
+    lignes.append("</urlset>")
+    (OUTPUT_DIR / "sitemap.xml").write_text("\n".join(lignes), encoding="utf-8")
+    print("✓ Généré : site/sitemap.xml")
 
 
 if __name__ == "__main__":
