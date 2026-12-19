@@ -31,7 +31,7 @@ OUTPUT_DIR = ROOT / "site"
 # Mettez ici le nom de votre dépôt GitHub si vous utilisez GitHub Pages
 # en mode "projet" (ex: "https://<user>.github.io/<repo>/").
 # Laissez "" si vous utilisez un domaine personnalisé ou Netlify.
-BASE_URL = "/tennis-club-chusclan/"
+BASE_URL = "https://bbproject30.github.io/tennis-club-chusclan/"
 SITE_URL = "https://bbproject30.github.io/tennis-club-chusclan"
 
 #BASE_URL = ""
