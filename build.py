@@ -22,6 +22,8 @@ import io
 import unicodedata
 from datetime import datetime
 
+from lecteur_resultats import charger_resultats
+
 ROOT = Path(__file__).parent
 CONTENT_DIR = ROOT / "content"
 TEMPLATES_DIR = ROOT / "templates"
@@ -33,6 +35,9 @@ OUTPUT_DIR = ROOT / "site"
 # Laissez "" si vous utilisez un domaine personnalisé ou Netlify.
 BASE_URL = "https://bbproject30.github.io/tennis-club-chusclan/"
 SITE_URL = "https://bbproject30.github.io/tennis-club-chusclan"
+
+SAISON_DEBUT = "2026-09-01"
+SAISON_FIN = "2027-08-31"
 
 #BASE_URL = ""
 
@@ -140,7 +145,8 @@ def build():
     adhesions = load_yaml("adhesions.yaml")
 
     #competitions = load_yaml("competitions.yaml")
-    competitions = load_competitions_csv()
+    #competitions = load_competitions_csv()
+    competitions = charger_resultats(ROOT / "tenup", CONTENT_DIR / "tournois_internes.csv", SAISON_DEBUT, SAISON_FIN)
 
     # Préparation des données pour le graphique statistique par compétition
     stats_par_competition = {}
