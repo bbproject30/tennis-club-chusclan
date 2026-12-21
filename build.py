@@ -20,7 +20,7 @@ import re
 import csv
 import io
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from lecteur_resultats import charger_resultats
 
@@ -36,8 +36,12 @@ OUTPUT_DIR = ROOT / "site"
 BASE_URL = "https://bbproject30.github.io/tennis-club-chusclan/"
 SITE_URL = "https://bbproject30.github.io/tennis-club-chusclan"
 
-SAISON_DEBUT = "2026-09-01"
-SAISON_FIN = "2027-08-31"
+MOIS_DEBUT_SAISON = 9  # une saison commence en septembre
+
+def saison_de(date_iso):
+    annee, mois = int(date_iso[:4]), int(date_iso[5:7])
+    debut = annee if mois >= MOIS_DEBUT_SAISON else annee - 1
+    return f"{debut}-{debut + 1}"
 
 #BASE_URL = ""
 
@@ -146,21 +150,28 @@ def build():
 
     #competitions = load_yaml("competitions.yaml")
     #competitions = load_competitions_csv()
-    competitions = charger_resultats(ROOT / "tenup", CONTENT_DIR / "tournois_internes.csv", SAISON_DEBUT, SAISON_FIN)
+    #competitions = charger_resultats(ROOT / "tenup", CONTENT_DIR / "tournois_internes.csv", SAISON_DEBUT, SAISON_FIN)
+    competitions = charger_resultats(ROOT / "tenup", CONTENT_DIR / "tournois_internes.csv")
 
     # Préparation des données pour le graphique statistique par compétition
+    for c in competitions:
+        c["saison"] = saison_de(c["date"])
+    saisons = sorted({c["saison"] for c in competitions})
+
     stats_par_competition = {}
     matchs_restants_par_competition = {}
 
     for c in competitions:
-        nom = c["competition"]
+        nom, saison = c["competition"], c["saison"]
         if c.get("score_chusclan") is None or c.get("score_adversaire") is None:
-            matchs_restants_par_competition[nom] = matchs_restants_par_competition.get(nom, 0) + 1
+            restants = matchs_restants_par_competition.setdefault(nom, {})
+            restants[saison] = restants.get(saison, 0) + 1
             continue
         sc, sa = c["score_chusclan"], c["score_adversaire"]
         resultat = "victoire" if sc > sa else ("defaite" if sc < sa else "nul")
         stats_par_competition.setdefault(nom, []).append({
             "date": c["date"],
+            "saison": saison,
             "adversaire": c["adversaire"],
             "domicile_exterieur": c.get("domicile_exterieur", "Domicile"),
             "score_chusclan": sc,
@@ -171,7 +182,14 @@ def build():
     for nom in stats_par_competition:
         stats_par_competition[nom].sort(key=lambda m: m["date"])
 
-    competition_defaut = max(stats_par_competition, key=lambda n: len(stats_par_competition[n])) if stats_par_competition else None
+    # Fenêtre initiale de la frise : la saison la plus récente
+    if saisons:
+        dates_recentes = [c["date"] for c in competitions if c["saison"] == saisons[-1]]
+        avant = datetime.strptime(min(dates_recentes), "%Y-%m-%d") - timedelta(days=14)
+        apres = datetime.strptime(max(dates_recentes), "%Y-%m-%d") + timedelta(days=14)
+        timeline_start, timeline_end = avant.strftime("%Y-%m-%d"), apres.strftime("%Y-%m-%d")
+    else:
+        timeline_start = timeline_end = None
 
     # Liste des compétitions distinctes, dans l'ordre où elles apparaissent
     noms_competitions = []
@@ -233,7 +251,9 @@ def build():
         "adhesions": adhesions,
         "stats_par_competition_json": json.dumps(stats_par_competition, ensure_ascii=False),
         "matchs_restants_json": json.dumps(matchs_restants_par_competition, ensure_ascii=False),
-        "competition_defaut": competition_defaut,
+        "saisons_json": json.dumps(saisons, ensure_ascii=False),
+        "timeline_start": timeline_start,
+        "timeline_end": timeline_end,
         "partenaires": partenaires,
         "legende_competitions": [{"nom": n, "couleur": c} for n, c in couleur_par_competition.items()],
         "timeline_groups_json": json.dumps(timeline_groups, ensure_ascii=False),

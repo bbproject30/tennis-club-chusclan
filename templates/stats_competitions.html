@@ -1,0 +1,304 @@
+{% if stats_par_competition_json != '{}' %}
+<section>
+  <h2>Statistiques par compétition</h2>
+  <div class="stats-comp-wrapper">
+
+    <div class="stats-comp-filtres">
+      <div class="stats-comp-select-row">
+        <label for="select-competition">Compétition :</label>
+        <select id="select-competition"></select>
+      </div>
+      <div class="saisons-filtre" id="saisons-filtre"></div>
+    </div>
+
+    <p class="stats-vide" id="stats-vide" style="display:none;">Aucun match joué pour cette sélection.</p>
+
+    <div class="stats-comp-grid" id="stats-comp-grid">
+      <div class="stats-comp-chart">
+        <canvas id="bar-resultats"></canvas>
+        <div class="legende-lieu">
+          <span><span class="lieu-echantillon" style="background:#2f7d4f;"></span> Points Chusclan</span>
+          <span><span class="lieu-echantillon" style="background:#c81d25;"></span> Points adversaire</span>
+          <span><span class="lieu-echantillon" style="background:#999999;"></span> Match nul</span>
+          <span><span class="lieu-echantillon lieu-pointille-echantillon"></span> Extérieur</span>
+        </div>
+      </div>
+      <div class="stats-comp-donut">
+        <p class="matchs-restants" id="matchs-restants"></p>
+        <div class="donut" id="donut-bilan">
+          <div class="donut-center">
+            <span class="donut-total" id="donut-bilan-total">0</span>
+            <span class="donut-label">matchs</span>
+          </div>
+        </div>
+        <ul class="donut-legende" id="donut-bilan-legende"></ul>
+      </div>
+    </div>
+
+    <div class="evolution-bloc" id="evolution-bloc" style="display:none;">
+      <h3 id="evolution-titre">Évolution par saison</h3>
+      <div class="evolution-chart"><canvas id="bar-evolution"></canvas></div>
+    </div>
+
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const stats = {{ stats_par_competition_json | safe }};
+  const restants = {{ matchs_restants_json | safe }};
+  const saisons = {{ saisons_json | safe }};
+
+  const VERT = '#00e676', ROUGE = '#ff1744', GRIS = '#999999';
+
+  const selectComp = document.getElementById('select-competition');
+  const filtreSaisons = document.getElementById('saisons-filtre');
+  let saisonsChoisies = [saisons[saisons.length - 1]];  // par défaut : la saison la plus récente
+  let chart = null;
+  let chartEvolution = null;
+
+  const court = s => s.slice(2, 4) + '-' + s.slice(7);        // "2025-2026" -> "25-26"
+  const dateFr = d => d.split('-').reverse().join('/');       // "2026-09-26" -> "26/09/2026"
+
+  function matchsDe(nom) {
+    return (stats[nom] || []).filter(m => saisonsChoisies.includes(m.saison));
+  }
+
+  function competitionsDisponibles() {
+    return Object.keys(stats).filter(nom => matchsDe(nom).length > 0);
+  }
+
+  function meilleureCompetition(liste) {
+    return liste.reduce((a, b) => matchsDe(b).length > matchsDe(a).length ? b : a, liste[0]);
+  }
+
+  // ---------- filtre de saisons
+  function construireFiltreSaisons() {
+    if (saisons.length < 2) { filtreSaisons.style.display = 'none'; return; }
+    filtreSaisons.innerHTML = '<span class="saisons-titre">Saisons :</span>';
+    saisons.forEach(s => {
+      const label = document.createElement('label');
+      label.className = 'chip-saison';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.value = s;
+      input.checked = saisonsChoisies.includes(s);
+      input.addEventListener('change', onChangementSaisons);
+      label.appendChild(input);
+      label.appendChild(document.createTextNode(' ' + s));
+      filtreSaisons.appendChild(label);
+    });
+    const toutes = document.createElement('button');
+    toutes.type = 'button';
+    toutes.className = 'chip-toutes';
+    toutes.textContent = 'Toutes';
+    toutes.addEventListener('click', () => {
+      filtreSaisons.querySelectorAll('input').forEach(i => { i.checked = true; });
+      onChangementSaisons();
+    });
+    filtreSaisons.appendChild(toutes);
+  }
+
+  function onChangementSaisons(evt) {
+    let cochees = [...filtreSaisons.querySelectorAll('input:checked')].map(i => i.value);
+    if (cochees.length === 0 && evt && evt.target) {   // on garde toujours au moins une saison
+      evt.target.checked = true;
+      cochees = [evt.target.value];
+    }
+    saisonsChoisies = cochees;
+    remplirSelect();
+    afficher();
+  }
+
+  function remplirSelect() {
+    const precedente = selectComp.value;
+    const dispo = competitionsDisponibles();
+    selectComp.innerHTML = '';
+    dispo.forEach(nom => {
+      const option = document.createElement('option');
+      option.value = nom;
+      option.textContent = nom;
+      selectComp.appendChild(option);
+    });
+    if (dispo.length > 0) {
+      selectComp.value = dispo.includes(precedente) ? precedente : meilleureCompetition(dispo);
+    }
+  }
+
+  // ---------- graphique des résultats
+  function creerMotifPointille(couleurBase) {
+    const taille = 8;
+    const c = document.createElement('canvas');
+    c.width = taille;
+    c.height = taille;
+    const pctx = c.getContext('2d');
+    pctx.fillStyle = couleurBase;
+    pctx.fillRect(0, 0, taille, taille);
+    pctx.fillStyle = 'rgba(255,255,255,0.75)';
+    pctx.beginPath();
+    pctx.arc(taille / 2, taille / 2, 1.4, 0, Math.PI * 2);
+    pctx.fill();
+    return pctx.createPattern(c, 'repeat');
+  }
+
+  function dessinerResultats(nom) {
+    const matchs = matchsDe(nom);
+    const plusieursSaisons = new Set(matchs.map(m => m.saison)).size > 1;
+
+    const labels = matchs.map(m => plusieursSaisons ? [m.adversaire, court(m.saison)] : m.adversaire);
+    const dataChusclan = matchs.map(m => m.score_chusclan);
+    const dataAdversaire = matchs.map(m => -m.score_adversaire);
+
+    const remplissage = (m, couleur) => {
+      const base = m.score_chusclan === m.score_adversaire ? '#999999' : couleur;
+      return m.domicile_exterieur === 'Extérieur' ? creerMotifPointille(base) : base;
+    };
+    const remplissagesChusclan = matchs.map(m => remplissage(m, '#2f7d4f'));
+    const remplissagesAdversaire = matchs.map(m => remplissage(m, '#c81d25'));
+
+    const pluginContourResultat = {
+      id: 'contourResultat',
+      afterDatasetsDraw(chartInstance) {
+        const metaChusclan = chartInstance.getDatasetMeta(0);
+        const metaAdversaire = chartInstance.getDatasetMeta(1);
+        const context = chartInstance.ctx;
+        matchs.forEach((m, i) => {
+          if (m.score_chusclan === m.score_adversaire) return;  // pas de contour sur un nul
+          const couleurContour = m.score_chusclan > m.score_adversaire ? VERT : ROUGE;
+          const barChusclan = metaChusclan.data[i];
+          const barAdversaire = metaAdversaire.data[i];
+          const x = barChusclan.x - barChusclan.width / 2;
+          const yHaut = barChusclan.y;
+          const yBas = barAdversaire.y;
+          context.save();
+          context.strokeStyle = couleurContour;
+          context.lineWidth = 5;
+          context.strokeRect(x, yHaut, barChusclan.width, yBas - yHaut);
+          context.restore();
+        });
+      },
+    };
+
+    if (chart) chart.destroy();
+    chart = new Chart(document.getElementById('bar-resultats').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [
+          { label: 'Chusclan', data: dataChusclan, backgroundColor: remplissagesChusclan, borderWidth: 0, stack: 'match' },
+          { label: 'Adversaire', data: dataAdversaire, backgroundColor: remplissagesAdversaire, borderWidth: 0, stack: 'match' },
+        ],
+      },
+      plugins: [pluginContourResultat],
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (context) {
+                const m = matchs[context.dataIndex];
+                return `${dateFr(m.date)} — ${m.adversaire} — ${m.domicile_exterieur} — Chusclan ${m.score_chusclan} / Adversaire ${m.score_adversaire}`;
+              },
+            },
+          },
+        },
+        scales: { y: { title: { display: true, text: 'Points marqués' } } },
+      },
+    });
+  }
+
+  // ---------- donut du bilan
+  function dessinerBilan(nom) {
+    const matchs = matchsDe(nom);
+    const total = matchs.length;
+    const victoires = matchs.filter(m => m.resultat === 'victoire').length;
+    const defaites = matchs.filter(m => m.resultat === 'defaite').length;
+    const nuls = matchs.filter(m => m.resultat === 'nul').length;
+    const pctV = total ? (victoires / total) * 100 : 0;
+    const pctD = total ? (defaites / total) * 100 : 0;
+
+    document.getElementById('donut-bilan').style.background =
+      `conic-gradient(${VERT} 0% ${pctV}%, ${ROUGE} ${pctV}% ${pctV + pctD}%, ${GRIS} ${pctV + pctD}% 100%)`;
+    document.getElementById('donut-bilan-total').textContent = total;
+    document.getElementById('donut-bilan-legende').innerHTML = `
+      <li><span class="dot" style="background:${VERT};"></span> ${victoires} victoire${victoires > 1 ? 's' : ''}</li>
+      <li><span class="dot" style="background:${ROUGE};"></span> ${defaites} défaite${defaites > 1 ? 's' : ''}</li>
+      <li><span class="dot" style="background:${GRIS};"></span> ${nuls} nul${nuls > 1 ? 's' : ''}</li>
+    `;
+
+    const parSaison = restants[nom] || {};
+    const nbRestants = saisonsChoisies.reduce((t, s) => t + (parSaison[s] || 0), 0);
+    document.getElementById('matchs-restants').textContent = `Matchs restants : ${nbRestants}`;
+  }
+
+  // ---------- évolution d'une saison à l'autre
+  function dessinerEvolution(nom) {
+    const bloc = document.getElementById('evolution-bloc');
+    if (chartEvolution) { chartEvolution.destroy(); chartEvolution = null; }
+
+    const lignes = saisons
+      .filter(s => saisonsChoisies.includes(s))
+      .map(s => {
+        const ms = (stats[nom] || []).filter(m => m.saison === s);
+        return {
+          saison: s,
+          victoires: ms.filter(m => m.resultat === 'victoire').length,
+          nuls: ms.filter(m => m.resultat === 'nul').length,
+          defaites: ms.filter(m => m.resultat === 'defaite').length,
+          total: ms.length,
+        };
+      })
+      .filter(l => l.total > 0);
+
+    if (lignes.length < 2) { bloc.style.display = 'none'; return; }  // rien à comparer
+    bloc.style.display = 'block';
+    document.getElementById('evolution-titre').textContent = 'Évolution par saison — ' + nom;
+
+    chartEvolution = new Chart(document.getElementById('bar-evolution').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: lignes.map(l => l.saison),
+        datasets: [
+          { label: 'Victoires', data: lignes.map(l => l.victoires), backgroundColor: VERT, stack: 'bilan', maxBarThickness: 70 },
+          { label: 'Nuls', data: lignes.map(l => l.nuls), backgroundColor: GRIS, stack: 'bilan', maxBarThickness: 70 },
+          { label: 'Défaites', data: lignes.map(l => l.defaites), backgroundColor: ROUGE, stack: 'bilan', maxBarThickness: 70 },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } },
+        scales: {
+          x: { stacked: true },
+          y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Matchs joués' } },
+        },
+      },
+    });
+  }
+
+  // ---------- affichage
+  function afficher() {
+    const nom = selectComp.value;
+    const vide = !nom;
+    document.getElementById('stats-vide').style.display = vide ? 'block' : 'none';
+    document.getElementById('stats-comp-grid').style.display = vide ? 'none' : 'grid';
+    if (vide) {
+      document.getElementById('evolution-bloc').style.display = 'none';
+      return;
+    }
+    dessinerResultats(nom);
+    dessinerBilan(nom);
+    dessinerEvolution(nom);
+  }
+
+  // Si rien n'est encore joué sur la saison la plus récente, on affiche toutes les saisons
+  if (competitionsDisponibles().length === 0) saisonsChoisies = saisons.slice();
+  construireFiltreSaisons();
+  remplirSelect();
+  selectComp.addEventListener('change', afficher);
+  afficher();
+});
+</script>
+{% endif %}

@@ -6,8 +6,8 @@ Lecture des résultats sportifs pour le site, depuis deux sources :
      COMPETITION, DATE, ADVERSAIRE, SCORE_CHUSCLAN, SCORE_ADVERSAIRE, RENCONTRE.
 
 Utilisé par build.py :
-    charger_resultats(dossier_tenup, csv_tournois, debut, fin)
-renvoie la liste des rencontres comprises entre debut et fin (dates "AAAA-MM-JJ").
+    charger_resultats(dossier_tenup, csv_tournois)
+renvoie la liste de toutes les rencontres trouvées (toutes années confondues).
 """
 
 import csv
@@ -215,11 +215,9 @@ def _lire_csv(chemin):
 
 # ---------------------------------------------------------------- point d'entrée
 
-def charger_resultats(dossier_tenup, csv_tournois, debut, fin):
-    """Exports Ten'Up + tournois internes, limités à la période [debut, fin]."""
+def charger_resultats(dossier_tenup, csv_tournois):
+    """Exports Ten'Up + tournois internes, toutes années confondues."""
     tenup = _lire_dossier_tenup(dossier_tenup)
     internes = _lire_csv(csv_tournois)
-    retenues = [r for r in tenup + internes if debut <= r["date"] <= fin]
-    print(f"✓ Résultats : {len(tenup)} rencontres Ten'Up et {len(internes)} rencontres internes lues, "
-          f"{len(retenues)} retenues sur la période {debut} → {fin}")
-    return retenues
+    print(f"✓ Résultats : {len(tenup)} rencontres Ten'Up et {len(internes)} rencontres internes lues")
+    return tenup + internes

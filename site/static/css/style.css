@@ -1200,3 +1200,63 @@ table td, table th {
   margin: 0 0 0.8rem;
   text-align: center;
 }
+
+.stats-comp-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.stats-comp-filtres .stats-comp-select-row { margin-bottom: 0; }
+
+.saisons-filtre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.saisons-titre { font-size: 0.9rem; font-weight: 600; }
+
+.chip-saison {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid #ccc;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  background: white;
+}
+
+.chip-saison:has(input:checked) {
+  background: var(--vert-tennis);
+  border-color: var(--vert-tennis);
+  color: white;
+}
+
+.chip-toutes {
+  border: none;
+  background: none;
+  color: var(--vert-tennis);
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.stats-vide { text-align: center; color: #777; padding: 1.5rem 0; }
+
+.evolution-bloc {
+  margin-top: 1.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid #eee;
+}
+
+.evolution-bloc h3 { margin: 0 0 0.8rem; font-size: 1rem; color: var(--vert-tennis); }
+
+.evolution-chart { position: relative; height: 240px; }
