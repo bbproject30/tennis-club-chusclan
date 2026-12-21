@@ -24,6 +24,15 @@ warnings.filterwarnings("ignore", message="Workbook contains no default style")
 
 CLUB = "CHUSCLAN"  # repère l'équipe du club dans les noms d'équipes Ten'Up
 
+# Regroupement de compétitions : (motif, nom final).
+# Le motif est testé sur le nom Ten'Up en MAJUSCULES et sans accents ; \1, \2... du nom final
+# reprennent les groupes entre parenthèses du motif. La première règle qui correspond s'applique.
+REGROUPEMENTS = [
+    # "DEPT 11/12 ANS GARCONS DECOUVERTE - PRINTEMPS 2023", "DEPT 1314 ans GARCONS Découverte - AUTOMNE 2022"...
+    # -> une seule compétition par tranche d'âge, quelles que soient la saison et l'écriture
+    (r"^(?=.*GARCONS? DECOUVERTE).*?\b(\d{2})\s*/?\s*(\d{2})\s*ANS\b", r"Garçons découverte \1-\2 ans"),
+]
+
 
 # ---------------------------------------------------------------- outils communs
 
@@ -39,6 +48,16 @@ def lire_date(texte):
 def _sans_accents(texte):
     texte = unicodedata.normalize("NFD", texte)
     return "".join(c for c in texte if unicodedata.category(c) != "Mn").lower().strip()
+
+
+def nom_regroupe(nom):
+    """Applique les règles de REGROUPEMENTS ; renvoie le nom inchangé si aucune ne correspond."""
+    normalise = _sans_accents(nom).upper()
+    for motif, modele in REGROUPEMENTS:
+        trouve = re.match(motif, normalise)
+        if trouve:
+            return trouve.expand(modele)
+    return nom
 
 
 def _rencontre(date, competition, adversaire, lieu, sc, sa):
@@ -216,8 +235,24 @@ def _lire_csv(chemin):
 # ---------------------------------------------------------------- point d'entrée
 
 def charger_resultats(dossier_tenup, csv_tournois):
-    """Exports Ten'Up + tournois internes, toutes années confondues."""
+    """Exports Ten'Up + tournois internes, toutes années confondues, compétitions regroupées."""
     tenup = _lire_dossier_tenup(dossier_tenup)
     internes = _lire_csv(csv_tournois)
+    toutes = tenup + internes
+    for r in toutes:
+        r["competition_origine"] = r["competition"]
+        r["competition"] = nom_regroupe(r["competition"])
     print(f"✓ Résultats : {len(tenup)} rencontres Ten'Up et {len(internes)} rencontres internes lues")
-    return tenup + internes
+    return toutes
+
+
+if __name__ == "__main__":
+    # python lecteur_resultats.py : liste les compétitions trouvées et leurs regroupements
+    from collections import Counter
+    racine = Path(__file__).parent
+    rencontres = charger_resultats(racine / "tenup", racine / "content" / "tournois_internes.csv")
+    compte = Counter((r["competition"], r["competition_origine"]) for r in rencontres)
+    print()
+    for (final, origine), n in sorted(compte.items()):
+        suite = f"   <= {origine}" if origine != final else ""
+        print(f"{n:3d}  {final}{suite}")
