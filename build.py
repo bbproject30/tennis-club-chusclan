@@ -223,7 +223,7 @@ def build():
         tooltip = (
             f"<span class='tooltip-titre'>"
             f"<span class='tooltip-pastille' style='background:{couleur};'></span>"
-            f"{nom}</span>"
+            f"{nom}</span><br>"
             f"<strong>Club rencontré :</strong> {c['adversaire']}<br>"
             f"<strong>Date :</strong> {date_fr}<br>"
             f"<strong>Rencontre :</strong> {c.get('domicile_exterieur') or '—'}"
