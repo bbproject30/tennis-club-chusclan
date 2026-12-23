@@ -30,7 +30,7 @@ CLUB = "CHUSCLAN"  # repère l'équipe du club dans les noms d'équipes Ten'Up
 REGROUPEMENTS = [
     # "DEPT 11/12 ANS GARCONS DECOUVERTE - PRINTEMPS 2023", "DEPT 1314 ans GARCONS Découverte - AUTOMNE 2022"...
     # -> une seule compétition par tranche d'âge, quelles que soient la saison et l'écriture
-    (r"^(?=.*GARCONS? DECOUVERTE).*?\b(\d{2})\s*/?\s*(\d{2})\s*ANS\b", r"Garçons découverte \1-\2 ans"),
+    (r"^(?=.*GARCONS? DECOUVERTE).*?\b(\d{2})\s*/?\s*(\d{2})\s*ANS\b", r"DEPT Garçons découverte \1-\2 ans"),
 ]
 
 

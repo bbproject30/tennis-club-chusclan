@@ -207,24 +207,34 @@ def build():
         for nom in noms_competitions
     ]
 
+        # Numéro de chaque rencontre dans sa compétition, saison par saison (1 = première rencontre)
+    numero_rencontre = {}
+    compteurs = {}
+    for i, c in sorted(enumerate(competitions), key=lambda ic: (ic[1]["date"], ic[0])):
+        cle = (c["competition"], saison_de(c["date"]))
+        compteurs[cle] = compteurs.get(cle, 0) + 1
+        numero_rencontre[i] = compteurs[cle]
+
     timeline_items = []
     for i, c in enumerate(competitions):
         nom = c["competition"]
         couleur = couleur_par_competition[nom]
+        date_fr = datetime.strptime(c["date"], "%Y-%m-%d").strftime("%d/%m/%Y")
         tooltip = (
             f"<span class='tooltip-titre'>"
             f"<span class='tooltip-pastille' style='background:{couleur};'></span>"
             f"{nom}</span>"
-            f"<strong>vs {c['adversaire']}</strong><br>"
-            f"{c.get('domicile_exterieur', '')}"
+            f"<strong>Club rencontré :</strong> {c['adversaire']}<br>"
+            f"<strong>Date :</strong> {date_fr}<br>"
+            f"<strong>Rencontre :</strong> {c.get('domicile_exterieur') or '—'}"
         )
-        if c.get("score"):
-            tooltip += f"<br>Score : {c['score']}"
+        if c.get("score_chusclan") is not None:
+            tooltip += f"<br><strong>Score :</strong> Chusclan {c['score_chusclan']} - {c['score_adversaire']} {c['adversaire']}"
         timeline_items.append({
             "id": i,
             "group": slugify(nom),
             "start": c["date"],
-            "content": f"vs {c['adversaire']}",
+            "content": str(numero_rencontre[i]),
             "title": tooltip,
             "style": f"background-color:{couleur}; border-color:{couleur}; color:white;",
         })
