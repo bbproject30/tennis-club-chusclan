@@ -13,30 +13,19 @@
 
     <p class="stats-vide" id="stats-vide" style="display:none;">Aucun match joué pour cette sélection.</p>
 
-    <div class="stats-comp-grid" id="stats-comp-grid">
-      <div class="stats-comp-chart">
-        <canvas id="bar-resultats"></canvas>
-        <div class="legende-lieu">
-          <span><span class="lieu-echantillon" style="background:#2f7d4f;"></span> Points Chusclan</span>
-          <span><span class="lieu-echantillon" style="background:#c81d25;"></span> Points adversaire</span>
-          <span><span class="lieu-echantillon" style="background:#999999;"></span> Match nul</span>
-          <span><span class="lieu-echantillon lieu-pointille-echantillon"></span> Extérieur</span>
-        </div>
-      </div>
-      <div class="stats-comp-donut">
-        <p class="matchs-restants" id="matchs-restants"></p>
-        <div class="donut" id="donut-bilan">
-          <div class="donut-center">
-            <span class="donut-total" id="donut-bilan-total">0</span>
-            <span class="donut-label">matchs</span>
-          </div>
-        </div>
-        <ul class="donut-legende" id="donut-bilan-legende"></ul>
+    <div class="stats-comp-chart" id="stats-comp-chart">
+      <p class="matchs-restants" id="matchs-restants"></p>
+      <div class="resultats-chart"><canvas id="bar-resultats"></canvas></div>
+      <div class="legende-lieu">
+        <span><span class="lieu-echantillon" style="background:#2f7d4f;"></span> Points Chusclan</span>
+        <span><span class="lieu-echantillon" style="background:#c81d25;"></span> Points adversaire</span>
+        <span><span class="lieu-echantillon" style="background:#999999;"></span> Match nul</span>
+        <span><span class="lieu-echantillon lieu-pointille-echantillon"></span> Extérieur</span>
       </div>
     </div>
 
     <div class="evolution-bloc" id="evolution-bloc" style="display:none;">
-      <h3 id="evolution-titre">Évolution par saison</h3>
+      <h3 id="evolution-titre">Matchs joués par saison</h3>
       <div class="evolution-chart"><canvas id="bar-evolution"></canvas></div>
     </div>
 
@@ -126,7 +115,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  // ---------- graphique des résultats
+  // ---------- graphique des points marqués
   function creerMotifPointille(couleurBase) {
     const taille = 8;
     const c = document.createElement('canvas');
@@ -193,6 +182,7 @@ document.addEventListener('DOMContentLoaded', function () {
       plugins: [pluginContourResultat],
       options: {
         responsive: true,
+        maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -209,31 +199,14 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  // ---------- donut du bilan
-  function dessinerBilan(nom) {
-    const matchs = matchsDe(nom);
-    const total = matchs.length;
-    const victoires = matchs.filter(m => m.resultat === 'victoire').length;
-    const defaites = matchs.filter(m => m.resultat === 'defaite').length;
-    const nuls = matchs.filter(m => m.resultat === 'nul').length;
-    const pctV = total ? (victoires / total) * 100 : 0;
-    const pctD = total ? (defaites / total) * 100 : 0;
-
-    document.getElementById('donut-bilan').style.background =
-      `conic-gradient(${VERT} 0% ${pctV}%, ${ROUGE} ${pctV}% ${pctV + pctD}%, ${GRIS} ${pctV + pctD}% 100%)`;
-    document.getElementById('donut-bilan-total').textContent = total;
-    document.getElementById('donut-bilan-legende').innerHTML = `
-      <li><span class="dot" style="background:${VERT};"></span> ${victoires} victoire${victoires > 1 ? 's' : ''}</li>
-      <li><span class="dot" style="background:${ROUGE};"></span> ${defaites} défaite${defaites > 1 ? 's' : ''}</li>
-      <li><span class="dot" style="background:${GRIS};"></span> ${nuls} nul${nuls > 1 ? 's' : ''}</li>
-    `;
-
+  // ---------- matchs restants
+  function dessinerRestants(nom) {
     const parSaison = restants[nom] || {};
     const nbRestants = saisonsChoisies.reduce((t, s) => t + (parSaison[s] || 0), 0);
     document.getElementById('matchs-restants').textContent = `Matchs restants : ${nbRestants}`;
   }
 
-  // ---------- évolution d'une saison à l'autre
+  // ---------- matchs joués par saison (+ total s'il y a plusieurs saisons)
   function dessinerEvolution(nom) {
     const bloc = document.getElementById('evolution-bloc');
     if (chartEvolution) { chartEvolution.destroy(); chartEvolution = null; }
@@ -252,9 +225,15 @@ document.addEventListener('DOMContentLoaded', function () {
       })
       .filter(l => l.total > 0);
 
-    if (lignes.length < 2) { bloc.style.display = 'none'; return; }  // rien à comparer
+    if (lignes.length === 0) { bloc.style.display = 'none'; return; }
+
+    if (lignes.length >= 2) {   // plusieurs saisons : barre « Total » tout à droite
+      const somme = cle => lignes.reduce((t, l) => t + l[cle], 0);
+      lignes.push({ saison: 'Total', victoires: somme('victoires'), nuls: somme('nuls'), defaites: somme('defaites'), total: somme('total') });
+    }
+
     bloc.style.display = 'block';
-    document.getElementById('evolution-titre').textContent = 'Évolution par saison — ' + nom;
+    document.getElementById('evolution-titre').textContent = 'Matchs joués par saison — ' + nom;
 
     chartEvolution = new Chart(document.getElementById('bar-evolution').getContext('2d'), {
       type: 'bar',
@@ -283,13 +262,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const nom = selectComp.value;
     const vide = !nom;
     document.getElementById('stats-vide').style.display = vide ? 'block' : 'none';
-    document.getElementById('stats-comp-grid').style.display = vide ? 'none' : 'grid';
+    document.getElementById('stats-comp-chart').style.display = vide ? 'none' : 'block';
     if (vide) {
       document.getElementById('evolution-bloc').style.display = 'none';
       return;
     }
+    dessinerRestants(nom);
     dessinerResultats(nom);
-    dessinerBilan(nom);
     dessinerEvolution(nom);
   }
 

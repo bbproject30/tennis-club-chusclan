@@ -1260,3 +1260,5 @@ table td, table th {
 .evolution-bloc h3 { margin: 0 0 0.8rem; font-size: 1rem; color: var(--vert-tennis); }
 
 .evolution-chart { position: relative; height: 240px; }
+
+.resultats-chart { position: relative; height: 340px; }
