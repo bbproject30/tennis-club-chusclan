@@ -1261,8 +1261,4 @@ table td, table th {
 
 .evolution-chart { position: relative; height: 240px; }
 
-.resultats-chart { position: relative; height: 460px; }
-
-@media (max-width: 700px) {
-  .resultats-chart { height: 380px; }
-}
+.resultats-chart { position: relative; height: 340px; }
