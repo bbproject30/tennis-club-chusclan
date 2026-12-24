@@ -22,7 +22,7 @@ import io
 import unicodedata
 from datetime import datetime, timedelta
 
-from lecteur_resultats import charger_resultats
+from lecteur_resultats import charger_resultats, saison_de
 
 ROOT = Path(__file__).parent
 CONTENT_DIR = ROOT / "content"
@@ -35,14 +35,14 @@ OUTPUT_DIR = ROOT / "site"
 # Laissez "" si vous utilisez un domaine personnalisé ou Netlify.
 BASE_URL = "https://bbproject30.github.io/tennis-club-chusclan/"
 SITE_URL = "https://bbproject30.github.io/tennis-club-chusclan"
-
+"""
 MOIS_DEBUT_SAISON = 9  # une saison commence en septembre
 
 def saison_de(date_iso):
     annee, mois = int(date_iso[:4]), int(date_iso[5:7])
     debut = annee if mois >= MOIS_DEBUT_SAISON else annee - 1
     return f"{debut}-{debut + 1}"
-
+"""
 #BASE_URL = ""
 
 COULEURS_PALETTE = ["#c81d25", "#2f7d4f", "#3498db", "#e67e22", "#8e44ad", "#d4547e", "#16a085", "#b8860b"]
@@ -151,7 +151,8 @@ def build():
     #competitions = load_yaml("competitions.yaml")
     #competitions = load_competitions_csv()
     #competitions = charger_resultats(ROOT / "tenup", CONTENT_DIR / "tournois_internes.csv", SAISON_DEBUT, SAISON_FIN)
-    competitions = charger_resultats(ROOT / "tenup", CONTENT_DIR / "tournois_internes.csv")
+    #competitions = charger_resultats(ROOT / "tenup", CONTENT_DIR / "tournois_internes.csv")
+    competitions, classements = charger_resultats(ROOT / "tenup", CONTENT_DIR / "tournois_internes.csv")
 
     # Préparation des données pour le graphique statistique par compétition
     for c in competitions:
@@ -177,6 +178,7 @@ def build():
             "score_chusclan": sc,
             "score_adversaire": sa,
             "resultat": resultat,
+            "numero": c["numero"],
         })
 
     for nom in stats_par_competition:
@@ -256,6 +258,13 @@ def build():
     total_adherents = nb_enfants + nb_adultes
     pct_enfants = round((nb_enfants / total_adherents) * 100, 1) if total_adherents else 0
 
+    classements_par_competition = {}
+    for cl in classements:
+        classements_par_competition.setdefault(cl["competition"], {}).setdefault(cl["saison"], []).append({
+            "etiquette": cl["etiquette"], "rang": cl["rang"],
+            "nb_equipes": cl["nb_equipes"], "points": cl["points"],
+        })
+
     context = {
         "config": config,
         "adhesions": adhesions,
@@ -273,6 +282,7 @@ def build():
         "nb_adultes": nb_adultes,
         "base_url": BASE_URL,
         "site_url": SITE_URL,
+        "classements_json": json.dumps(classements_par_competition, ensure_ascii=False),
     }
 
     pages = {
