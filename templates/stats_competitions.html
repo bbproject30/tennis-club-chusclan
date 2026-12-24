@@ -14,7 +14,6 @@
     <p class="stats-vide" id="stats-vide" style="display:none;">Aucun match joué pour cette sélection.</p>
 
     <div class="stats-comp-chart" id="stats-comp-chart">
-      <p class="matchs-restants" id="matchs-restants"></p>
       <div class="resultats-chart"><canvas id="bar-resultats"></canvas></div>
       <div class="legende-lieu">
         <span><span class="lieu-echantillon" style="background:#2f7d4f;"></span> Points Chusclan</span>
@@ -36,7 +35,6 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const stats = {{ stats_par_competition_json | safe }};
-  const restants = {{ matchs_restants_json | safe }};
   const saisons = {{ saisons_json | safe }};
 
   const VERT = '#00e676', ROUGE = '#ff1744', GRIS = '#999999';
@@ -199,13 +197,6 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  // ---------- matchs restants
-  function dessinerRestants(nom) {
-    const parSaison = restants[nom] || {};
-    const nbRestants = saisonsChoisies.reduce((t, s) => t + (parSaison[s] || 0), 0);
-    document.getElementById('matchs-restants').textContent = `Matchs restants : ${nbRestants}`;
-  }
-
   // ---------- matchs joués par saison (+ total s'il y a plusieurs saisons)
   function dessinerEvolution(nom) {
     const bloc = document.getElementById('evolution-bloc');
@@ -267,7 +258,6 @@ document.addEventListener('DOMContentLoaded', function () {
       document.getElementById('evolution-bloc').style.display = 'none';
       return;
     }
-    dessinerRestants(nom);
     dessinerResultats(nom);
     dessinerEvolution(nom);
   }
